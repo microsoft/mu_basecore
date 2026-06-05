@@ -1403,6 +1403,13 @@
   # @Prompt USB Network periodic timer interval for asynchronous transfers in ms.
   # @ValidRange 0x80000001 | 1 - 255
   gEfiMdeModulePkgTokenSpaceGuid.PcdUsbNetworkPeriodicTimerInterval|16|UINT8|0x30001063
+
+  # MU_CHANGE [BEGIN] - Configurable NVMe generic command timeout
+  ## Timeout, in seconds, used for generic NVMe transactions issued by NvmExpressDxe.
+  # @Prompt NVMe generic command timeout (seconds).
+  gEfiMdeModulePkgTokenSpaceGuid.PcdNvmeGenericTimeout|5|UINT32|0x40000154
+  # MU_CHANGE [END] - Configurable NVMe generic command timeout
+
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## Dynamic type PCD can be registered callback function for Pcd setting action.
   #  PcdMaxPeiPcdCallBackNumberPerPcdEntry indicates the maximum number of callback function
