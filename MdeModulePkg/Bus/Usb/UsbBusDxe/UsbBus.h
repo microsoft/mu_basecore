@@ -248,9 +248,9 @@ struct _USB_INTERFACE {
   //
   UINT8                       MaxSpeed;
   // MU_CHANGE [BEGIN] - 168923
-  //
+  // Track the event used for initial polling delay.
+  EFI_EVENT                   PollDelayEvent;
   // Track the the number of enumeration attempts
-  //
   volatile UINT8              PollCount;
   // MU_CHANGE [END] - 168923
 };
