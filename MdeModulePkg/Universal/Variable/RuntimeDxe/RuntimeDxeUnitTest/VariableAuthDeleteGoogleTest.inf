@@ -47,6 +47,7 @@
 
 [FeaturePcd]
   gEfiMdeModulePkgTokenSpaceGuid.PcdVariableCollectStatistics
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVariableNvStoreCoherencyCheck
   gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangDeprecate
 
 [Guids]
