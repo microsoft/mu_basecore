@@ -11,9 +11,9 @@ scope: global
 id: edk-tools-bin
 type: web
 name: Mu-Basetools
-source: https://github.com/microsoft/mu_basecore/releases/download/v2026080000.0.10/basetools-v2026080000.0.10.tar.gz
-version: v2026080000.0.10
-sha256: e9c75c5102ba1cab4a4c5885e5fd9c366b3df8649a6ae772402010f7ca6d1a84
+source: https://github.com/microsoft/mu_basecore/releases/download/v2026080000.0.12/basetools-v2026080000.0.12.tar.gz
+version: v2026080000.0.12
+sha256: fcd72edf6e4e72bca0d3c81e77e59f4e8d4504e26ddff45cab4c05dd3366f203
 internal_path: /basetools/
 compression_type: tar
 flags:
