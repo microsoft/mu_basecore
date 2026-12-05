@@ -165,7 +165,9 @@ typedef struct {
 #endif
 
 #ifndef OFFSET_OF
-#define OFFSET_OF(TYPE, Field)  ((UINTN) &(((TYPE *)0)->Field))
+// MU_CHANGE [BEGIN] - Cast through UINT64 in case tools like PcdValueInit define UINTN as 32-bit on a 64-bit platform.
+#define OFFSET_OF(TYPE, Field)  ((UINTN)(UINT64) &(((TYPE *)0)->Field))
+// MU_CHANGE [END] - Cast through UINT64 in case tools like PcdValueInit define UINTN as 32-bit on a 64-bit platform.
 #endif
 
 ///
