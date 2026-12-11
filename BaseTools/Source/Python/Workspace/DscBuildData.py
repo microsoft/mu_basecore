@@ -1902,6 +1902,18 @@ class DscBuildData(PlatformBuildClassObject):
         Result = Process.communicate()
         return Process.returncode, Result[0].decode(errors='ignore'), Result[1].decode(errors='ignore')
 
+    # MU_CHANGE [BEGIN] - Match HOST_ARCH to the MSVC compiler target
+    @staticmethod
+    def GetMsvcTargetArch():
+        # MSVC installs cl.exe as ...\bin\Host<host>\<target>\cl.exe, so the parent
+        # folder names the architecture the compiler generates code for.
+        ClPath = shutil.which('cl.exe')
+        if ClPath is None:
+            return None
+        TargetDir = os.path.basename(os.path.dirname(ClPath)).lower()
+        return {'x86': 'IA32', 'x64': 'X64', 'arm64': 'AARCH64'}.get(TargetDir)
+    # MU_CHANGE [END]
+
     @staticmethod
     def IntToCString(Value, ValueSize):
         Result = '"'
@@ -3100,6 +3112,14 @@ class DscBuildData(PlatformBuildClassObject):
         MakeApp += CC_FLAGS
 
         if sys.platform == "win32" and not self._MingwBaseToolsBuild:
+            # MU_CHANGE [BEGIN] - ms.common defaults HOST_ARCH to IA32, which selects the IA32
+            # ProcessorBind.h (32-bit UINTN) even when cl.exe targets X64. Pointer-to-UINTN
+            # casts such as MSVC's OFFSET_OF then fail with C4311 under /WX.
+            HostArch = DscBuildData.GetMsvcTargetArch()
+            if HostArch:
+                # CC_FLAGS does not end with a newline, so start a new line first.
+                MakeApp = MakeApp + '\nHOST_ARCH = %s\n' % HostArch
+            # MU_CHANGE [END]
             MakeApp = MakeApp + PcdMakefileEnd
             MakeApp = MakeApp + AppTarget % ("""\tcopy $(APPLICATION) $(APPFILE) /y """)
         else:
