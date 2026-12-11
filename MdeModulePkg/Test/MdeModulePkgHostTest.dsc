@@ -114,11 +114,6 @@
       GptLib|MdeModulePkg/Library/GptLib/GptLib.inf
   }
 
-  MdeModulePkg/Library/ArmFfaLib/GoogleTest/ArmFfaLibGoogleTest.inf {
-    <LibraryClasses>
-      HobLib|MdePkg/Test/Mock/Library/GoogleTest/MockHobLib/MockHobLib.inf
-  }
-
   #
   # Build HOST_APPLICATION Libraries
   #
@@ -130,3 +125,9 @@
   MdeModulePkg/Test/Mock/Library/GoogleTest/MockPlatformHookLib/MockPlatformHookLib.inf # MU_CHANGE
   MdeModulePkg/Test/Mock/Library/GoogleTest/MockCapsuleLib/MockCapsuleLib.inf # MU_CHANGE
   MdeModulePkg/Test/Mock/Library/GoogleTest/MockUefiBootManagerLib/MockUefiBootManagerLib.inf # MU_CHANGE
+
+[Components.X64, Components.AARCH64]
+  MdeModulePkg/Library/ArmFfaLib/GoogleTest/ArmFfaLibGoogleTest.inf {
+    <LibraryClasses>
+      HobLib|MdePkg/Test/Mock/Library/GoogleTest/MockHobLib/MockHobLib.inf
+  }
