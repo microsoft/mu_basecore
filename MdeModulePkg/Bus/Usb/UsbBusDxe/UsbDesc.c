@@ -261,7 +261,8 @@ UsbCreateDesc (
   @param  Len                   The length of the raw descriptor buffer.
   @param  Consumed              The number of raw descriptor consumed.
 
-  @return The create interface setting or NULL if failed.
+  @return The created interface setting, or NULL if parsing failed or the
+          endpoint list is incomplete.
 
 **/
 USB_INTERFACE_SETTING *
@@ -324,6 +325,14 @@ UsbParseInterfaceDesc (
 
     Setting->Endpoints[Index] = Ep;
     Offset                   += Used;
+  }
+
+  //
+  // Do not expose a partially populated endpoint array to descriptor consumers.
+  //
+  if (Index != NumEp) {
+    DEBUG ((DEBUG_ERROR, "UsbParseInterfaceDesc: incomplete endpoint list (%d of %d)\n", (UINT32)Index, (UINT32)NumEp));
+    goto ON_ERROR;
   }
 
 ON_EXIT:
@@ -1273,29 +1282,3 @@ UsbIoClearFeature (
 
   return Status;
 }
-
-// MU_CHANGE [BEGIN] - 291137
-
-/**
-  Update the device's descriptor information.
-  @param  UsbDev                The Usb device.
-**/
-VOID
-UsbUpdateDescriptors (
-  IN USB_DEVICE  *UsbDev
-  )
-{
-  EFI_USB_CONFIG_DESCRIPTOR  *ConfDesc;
-  EFI_USB_DEVICE_DESCRIPTOR  DevDesc;
-  UINT8                      Index;
-
-  UsbCtrlGetDesc (UsbDev, USB_DESC_TYPE_DEVICE, 0, 0, &DevDesc, sizeof (EFI_USB_DEVICE_DESCRIPTOR));
-  for (Index = 0; Index < DevDesc.NumConfigurations; Index++) {
-    ConfDesc = UsbGetOneConfig (UsbDev, Index);
-    FreePool (ConfDesc);
-  }
-
-  return;
-}
-
-// MU_CHANGE [END]
