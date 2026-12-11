@@ -209,9 +209,14 @@ dispatch on the policy availability.
 
 ### Traditional/Standalone MM
 
-Like the DXE phase, the MM policy service will ingest any policies from the HOB
-list for architectures. The MM policy service is implemented identically to the
-DXE phase module with the exception of using the MM specific protocols.
+Like the DXE phase, the MM policy service ingests policies from the HOB list.
+Traditional MM validates and copies policy HOBs into SMRAM before ingestion;
+it measures their combined size, allocates once, and bounds-checks each copy.
+Malformed policy HOBs cause initialization to fail. The snapshot does not
+authenticate HOB contents or prevent changes before or during the copy.
+Standalone MM uses the HOB list already copied into MMRAM by its core.
+Traditional MM retains its snapshot even if subsequent initialization fails,
+because partially ingested entries may reference it.
 
 Policies in the MM service are isolated from PEI and DXE. The MM module will ingest
 any policies available in the hob list from PEI where applicable but no policies

@@ -29,6 +29,7 @@
 
 [LibraryClasses]
   BaseLib
+  BaseMemoryLib
   DebugLib
   HobLib
   UefiDriverEntryPoint
