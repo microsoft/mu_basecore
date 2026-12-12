@@ -107,7 +107,7 @@ DxePolicyEntry (
 
   // Process the HOBs to consume any existing policies.
   mImageHandle = ImageHandle;
-  Status       = IngestPoliciesFromHob ();
+  Status       = IngestPoliciesFromHob (NULL);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to ingest HOB policies. (%r)\n", __func__, Status));
     return Status;

@@ -134,13 +134,15 @@ Exit:
 /**
   Parses the HOB list to find active policies to add to the policy store.
 
+  @param[in] HobList              HOB list to ingest, or NULL for the default list.
+
   @retval   EFI_SUCCESS           Policies added to the policy store.
   @retval   EFI_OUT_OF_RESOURCES  Failed to allocate memory for policy.
 **/
 EFI_STATUS
 EFIAPI
 IngestPoliciesFromHob (
-  VOID
+  IN CONST VOID  *HobList OPTIONAL
   )
 {
   EFI_HOB_GUID_TYPE  *GuidHob;
@@ -152,7 +154,7 @@ IngestPoliciesFromHob (
   PolicyCount = 0;
   Status      = EFI_SUCCESS;
   PolicyLockAcquire ();
-  for (GuidHob = GetFirstGuidHob (&gPolicyHobGuid);
+  for (GuidHob = (HobList == NULL) ? GetFirstGuidHob (&gPolicyHobGuid) : GetNextGuidHob (&gPolicyHobGuid, HobList);
        GuidHob != NULL;
        GuidHob = GetNextGuidHob (&gPolicyHobGuid, GET_NEXT_HOB (GuidHob)))
   {
@@ -188,6 +190,7 @@ IngestPoliciesFromHob (
       Status = InstallPolicyIndicatorProtocol (&PolicyEntry->PolicyGuid);
       if (EFI_ERROR (Status)) {
         DEBUG ((DEBUG_ERROR, "%a: Failed to install notification protocol. (%r)\n", __func__, Status));
+        break;
       }
     }
   }

@@ -14,6 +14,8 @@
 #include <Library/PrintLib.h>
 #include <PolicyInterface.h>
 #include <PolicyCommon.h>
+#include <Library/MmServicesTableLib.h>
+#include <Protocol/MmPolicy.h>
 
 #define UNIT_TEST_NAME     "DXE/MM Policy Service Unit Test"
 #define UNIT_TEST_VERSION  "1.0"
@@ -41,35 +43,100 @@ NOTIFICATION_TRACKER  Notifications[100]      = { 0 };
 UINT32                NotificationsCount      =  0;
 UINT32                NotifyCountUpdateRemove =  0;
 
+STATIC struct {
+  EFI_HOB_GUID_TYPE         GuidHob;
+  POLICY_HOB_HEADER         Header;
+  UINT8                     Data[8];
+  EFI_HOB_GENERIC_HEADER    End;
+} mTestPolicyHob;
+STATIC BOOLEAN              mTestPolicyHobPresent;
+STATIC VOID                 *mCopiedHobList;
+STATIC EFI_HOB_GUID_TYPE    *mFirstPolicyHob;
+STATIC EFI_MM_SYSTEM_TABLE  mMmst;
+EFI_MM_SYSTEM_TABLE         *gMmst = &mMmst;
+STATIC UINTN                mInstalledIndicators;
+STATIC EFI_GUID             mIndicatorGuids[8];
+
+EFI_STATUS
+EFIAPI
+PolicyTraditionalMmEntry (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
+  );
+
 //
 // Boiler plate functions required by PolicyCommon
 //
 
-VOID
+VOID *
 EFIAPI
-PolicyLockAcquire (
-  VOID
+GetFirstGuidHob (
+  IN CONST EFI_GUID  *Guid
   )
 {
-  return;
+  return mTestPolicyHobPresent ? mFirstPolicyHob : NULL;
 }
 
-VOID
+VOID *
 EFIAPI
-PolicyLockRelease (
-  VOID
+GetNextGuidHob (
+  IN CONST EFI_GUID  *Guid,
+  IN CONST VOID      *HobStart
   )
 {
-  return;
+  EFI_HOB_GUID_TYPE  *Hob;
+
+  Hob = (EFI_HOB_GUID_TYPE *)HobStart;
+  if ((Hob->Header.HobType == EFI_HOB_TYPE_GUID_EXTENSION) && CompareGuid (Guid, &Hob->Name)) {
+    return Hob;
+  }
+
+  return NULL;
 }
 
 EFI_STATUS
 EFIAPI
-InstallPolicyIndicatorProtocol (
-  IN CONST EFI_GUID  *PolicyGuid
+TestInstallProtocol (
+  IN OUT EFI_HANDLE      *Handle,
+  IN EFI_GUID            *Protocol,
+  IN EFI_INTERFACE_TYPE  InterfaceType,
+  IN VOID                *Interface
   )
 {
+  POLICY_ENTRY  *Entry;
+
+  *Handle = (EFI_HANDLE)&mMmst;
+  if (CompareGuid (Protocol, &gMmPolicyProtocolGuid)) {
+    if (!IsListEmpty (&mPolicyListHead)) {
+      Entry          = POLICY_ENTRY_FROM_LINK (mPolicyListHead.ForwardLink);
+      mCopiedHobList = (UINT8 *)Entry->Policy -
+                       sizeof (EFI_HOB_GUID_TYPE) - sizeof (POLICY_HOB_HEADER);
+    }
+  } else {
+    mIndicatorGuids[mInstalledIndicators++] = *Protocol;
+  }
+
   return EFI_SUCCESS;
+}
+
+EFI_STATUS
+EFIAPI
+TestUninstallProtocol (
+  IN EFI_HANDLE  Handle,
+  IN EFI_GUID    *Protocol,
+  IN VOID        *Interface
+  )
+{
+  UINTN  Index;
+
+  for (Index = 0; Index < mInstalledIndicators; Index++) {
+    if (CompareGuid (Protocol, &mIndicatorGuids[Index])) {
+      mIndicatorGuids[Index] = mIndicatorGuids[--mInstalledIndicators];
+      return EFI_SUCCESS;
+    }
+  }
+
+  return EFI_NOT_FOUND;
 }
 
 /**
@@ -98,13 +165,186 @@ PolicyServiceCleanup (
   while (!IsListEmpty (&mPolicyListHead)) {
     PolicyEntry = POLICY_ENTRY_FROM_LINK (mPolicyListHead.ForwardLink);
     RemoveEntryList (&PolicyEntry->Link);
-    FreePool (PolicyEntry->Policy);
+    if (!PolicyEntry->FromHob) {
+      FreePool (PolicyEntry->Policy);
+    }
+
     FreePool (PolicyEntry);
   }
 
+  if (mCopiedHobList != NULL) {
+    FreePool (mCopiedHobList);
+    mCopiedHobList = NULL;
+  }
+
+  mTestPolicyHobPresent = FALSE;
+  mInstalledIndicators  = 0;
   ZeroMem (&Notifications[0], sizeof (Notifications));
   NotificationsCount      = 0;
   NotifyCountUpdateRemove = 0;
+}
+
+STATIC
+VOID
+InitTestPolicyHob (
+  VOID
+  )
+{
+  ZeroMem (&mTestPolicyHob, sizeof (mTestPolicyHob));
+  mTestPolicyHob.GuidHob.Header.HobType   = EFI_HOB_TYPE_GUID_EXTENSION;
+  mTestPolicyHob.GuidHob.Header.HobLength = sizeof (EFI_HOB_GUID_TYPE) + sizeof (POLICY_HOB_HEADER) + sizeof (mTestPolicyHob.Data);
+  mTestPolicyHob.GuidHob.Name             = gPolicyHobGuid;
+  mTestPolicyHob.Header.PolicySize        = sizeof (mTestPolicyHob.Data);
+  mTestPolicyHob.Header.AllocationSize    = sizeof (mTestPolicyHob.Data);
+  mTestPolicyHob.End.HobType              = EFI_HOB_TYPE_END_OF_HOB_LIST;
+  mTestPolicyHob.End.HobLength            = sizeof (mTestPolicyHob.End);
+  SetMem (mTestPolicyHob.Data, sizeof (mTestPolicyHob.Data), 0x5A);
+  mFirstPolicyHob       = &mTestPolicyHob.GuidHob;
+  mTestPolicyHobPresent = TRUE;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+HobPolicyCopyTest (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Buffer[sizeof (mTestPolicyHob.Data)];
+  UINT8       Expected[sizeof (mTestPolicyHob.Data)];
+  UINT16      Size;
+
+  InitTestPolicyHob ();
+  Status = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+
+  SetMem (mTestPolicyHob.Data, sizeof (mTestPolicyHob.Data), 0xA5);
+  Size   = sizeof (Buffer);
+  Status = CommonGetPolicy (&mTestPolicyHob.Header.PolicyGuid, NULL, Buffer, &Size);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  UT_ASSERT_EQUAL (Size, sizeof (Buffer));
+  SetMem (Expected, sizeof (Expected), 0x5A);
+  UT_ASSERT_MEM_EQUAL (Buffer, Expected, sizeof (Buffer));
+
+  Status = CommonSetPolicy (&mTestPolicyHob.Header.PolicyGuid, 0, mTestPolicyHob.Data, sizeof (mTestPolicyHob.Data));
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  Size   = sizeof (Buffer);
+  Status = CommonGetPolicy (&mTestPolicyHob.Header.PolicyGuid, NULL, Buffer, &Size);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  UT_ASSERT_MEM_EQUAL (Buffer, mTestPolicyHob.Data, sizeof (Buffer));
+  Status = CommonRemovePolicy (&mTestPolicyHob.Header.PolicyGuid);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+HobPolicyBorrowTest (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Buffer[sizeof (mTestPolicyHob.Data)];
+  UINT16      Size;
+
+  InitTestPolicyHob ();
+  Status = IngestPoliciesFromHob (NULL);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+
+  SetMem (mTestPolicyHob.Data, sizeof (mTestPolicyHob.Data), 0xA5);
+  Size   = sizeof (Buffer);
+  Status = CommonGetPolicy (&mTestPolicyHob.Header.PolicyGuid, NULL, Buffer, &Size);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  UT_ASSERT_EQUAL (Buffer[0], 0xA5);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+MultipleHobPolicyTest (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  struct {
+    struct {
+      EFI_HOB_GUID_TYPE    GuidHob;
+      POLICY_HOB_HEADER    Header;
+      UINT8                Data[8];
+    } Hob[2];
+    EFI_HOB_GENERIC_HEADER    End;
+  }           List;
+  EFI_STATUS  Status;
+  UINT8       Buffer[8];
+  UINT16      Size;
+  UINTN       Index;
+
+  InitTestPolicyHob ();
+  CopyMem (&List.Hob[0], &mTestPolicyHob, sizeof (List.Hob[0]));
+  CopyMem (&List.Hob[1], &mTestPolicyHob, sizeof (List.Hob[1]));
+  List.Hob[1].Header.PolicyGuid.Data1 = 1;
+  SetMem (List.Hob[1].Data, sizeof (List.Hob[1].Data), 0x33);
+  List.End        = mTestPolicyHob.End;
+  mFirstPolicyHob = &List.Hob[0].GuidHob;
+
+  Status = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+
+  for (Index = 0; Index < 2; Index++) {
+    SetMem (List.Hob[Index].Data, sizeof (List.Hob[Index].Data), 0);
+    Size   = sizeof (Buffer);
+    Status = CommonGetPolicy (&List.Hob[Index].Header.PolicyGuid, NULL, Buffer, &Size);
+    UT_ASSERT_NOT_EFI_ERROR (Status);
+    UT_ASSERT_EQUAL (Buffer[0], (Index == 0) ? 0x5A : 0x33);
+  }
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+EmptyHobPolicyTest (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  mTestPolicyHobPresent = FALSE;
+  Status                = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_NOT_EFI_ERROR (Status);
+  UT_ASSERT_TRUE (IsListEmpty (&mPolicyListHead));
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+InvalidHobPolicyTest (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  InitTestPolicyHob ();
+  mTestPolicyHob.GuidHob.Header.HobLength = sizeof (EFI_HOB_GUID_TYPE) - 1;
+  Status                                  = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_EQUAL (Status, EFI_COMPROMISED_DATA);
+
+  mTestPolicyHob.GuidHob.Header.HobLength = sizeof (EFI_HOB_GUID_TYPE) + sizeof (POLICY_HOB_HEADER) - 1;
+  Status                                  = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_EQUAL (Status, EFI_COMPROMISED_DATA);
+
+  mTestPolicyHob.GuidHob.Header.HobLength = sizeof (EFI_HOB_GUID_TYPE) + sizeof (POLICY_HOB_HEADER);
+  Status                                  = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_EQUAL (Status, EFI_COMPROMISED_DATA);
+
+  mTestPolicyHob.GuidHob.Header.HobLength = sizeof (EFI_HOB_GUID_TYPE) + sizeof (POLICY_HOB_HEADER) + sizeof (mTestPolicyHob.Data);
+  mTestPolicyHob.Header.PolicySize        = sizeof (mTestPolicyHob.Data) + 1;
+  Status                                  = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_EQUAL (Status, EFI_COMPROMISED_DATA);
+
+  mTestPolicyHob.Header.PolicySize = 0;
+  Status                           = PolicyTraditionalMmEntry (NULL, NULL);
+  UT_ASSERT_EQUAL (Status, EFI_COMPROMISED_DATA);
+  return UNIT_TEST_PASSED;
 }
 
 /**
@@ -421,7 +661,9 @@ UefiTestMain (
   UNIT_TEST_FRAMEWORK_HANDLE  Framework;
   UNIT_TEST_SUITE_HANDLE      PolicyNotifyTests;
 
-  Framework = NULL;
+  Framework                          = NULL;
+  mMmst.MmInstallProtocolInterface   = TestInstallProtocol;
+  mMmst.MmUninstallProtocolInterface = TestUninstallProtocol;
 
   DEBUG ((DEBUG_INFO, "%a v%a\n", UNIT_TEST_NAME, UNIT_TEST_VERSION));
 
@@ -447,6 +689,11 @@ UefiTestMain (
   AddTestCase (PolicyNotifyTests, "Test of basic policy notifications", "SimpleNotifyTest", SimpleNotifyTest, NULL, PolicyServiceCleanup, NULL);
   AddTestCase (PolicyNotifyTests, "Test of policy priority", "NotifyPriorityTest", NotifyPriorityTest, NULL, PolicyServiceCleanup, NULL);
   AddTestCase (PolicyNotifyTests, "Tests more complex use cases of notifications", "EditingNotifyTest", EditingNotifyTest, NULL, PolicyServiceCleanup, NULL);
+  AddTestCase (PolicyNotifyTests, "Copy HOB policy data for MM", "HobPolicyCopyTest", HobPolicyCopyTest, NULL, PolicyServiceCleanup, NULL);
+  AddTestCase (PolicyNotifyTests, "Retain HOB policy data for DXE", "HobPolicyBorrowTest", HobPolicyBorrowTest, NULL, PolicyServiceCleanup, NULL);
+  AddTestCase (PolicyNotifyTests, "Copy multiple policy HOBs", "MultipleHobPolicyTest", MultipleHobPolicyTest, NULL, PolicyServiceCleanup, NULL);
+  AddTestCase (PolicyNotifyTests, "Copy an empty policy HOB list", "EmptyHobPolicyTest", EmptyHobPolicyTest, NULL, PolicyServiceCleanup, NULL);
+  AddTestCase (PolicyNotifyTests, "Reject malformed policy HOBs", "InvalidHobPolicyTest", InvalidHobPolicyTest, NULL, PolicyServiceCleanup, NULL);
 
   //
   // Execute the tests.

@@ -13,12 +13,14 @@
 /**
   Common Entry of the MM policy service module.
 
+  @param[in] HobList                    HOB list to ingest, or NULL for the default.
+
   @retval Status                        From internal routine or boot object, should not fail
 **/
 EFI_STATUS
 EFIAPI
 PolicyMmCommonEntry (
-  VOID
+  IN CONST VOID  *HobList OPTIONAL
   );
 
 /**
@@ -36,5 +38,5 @@ PolicyStandaloneMmEntry (
   IN EFI_MM_SYSTEM_TABLE  *SystemTable
   )
 {
-  return PolicyMmCommonEntry ();
+  return PolicyMmCommonEntry (NULL);
 }

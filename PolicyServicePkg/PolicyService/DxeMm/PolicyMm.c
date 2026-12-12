@@ -89,18 +89,20 @@ InstallPolicyIndicatorProtocol (
 /**
   Common Entry of the MM policy service module.
 
+  @param[in] HobList                    HOB list to ingest, or NULL for the default.
+
   @retval Status                        From internal routine or boot object, should not fail
 **/
 EFI_STATUS
 EFIAPI
 PolicyMmCommonEntry (
-  VOID
+  IN CONST VOID  *HobList OPTIONAL
   )
 {
   EFI_STATUS  Status;
 
   // Process the HOBs to consume any existing policies.
-  Status = IngestPoliciesFromHob ();
+  Status = IngestPoliciesFromHob (HobList);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to ingest HOB policies. (%r)\n", __func__, Status));
     return Status;
@@ -112,6 +114,10 @@ PolicyMmCommonEntry (
                      EFI_NATIVE_INTERFACE,
                      &mPolicyProtocol
                      );
+
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to install MM policy protocol. (%r)\n", __func__, Status));
+  }
 
   return Status;
 }
