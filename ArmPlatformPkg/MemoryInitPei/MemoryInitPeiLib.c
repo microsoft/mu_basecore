@@ -64,6 +64,7 @@ MemoryPeim (
 {
   ARM_MEMORY_REGION_DESCRIPTOR  *MemoryTable;
   EFI_RESOURCE_ATTRIBUTE_TYPE   ResourceAttributes;
+  UINT64                        ResourceMemoryAttributes;
   UINT64                        ResourceLength;
   EFI_PEI_HOB_POINTERS          NextHob;
   EFI_PHYSICAL_ADDRESS          FdTop;
@@ -117,12 +118,16 @@ MemoryPeim (
 
   if (!Found) {
     // Reserved the memory space occupied by the firmware volume
-    BuildResourceDescriptorHob (
+    // MU_CHANGE - Start - Resource Hob 2 Production Preview
+    BuildResourceDescriptor2Hob (
       EFI_RESOURCE_SYSTEM_MEMORY,
       ResourceAttributes,
       SystemMemoryBase,
-      PcdGet64 (PcdSystemMemorySize)
+      PcdGet64 (PcdSystemMemorySize),
+      EFI_MEMORY_WB,
+      NULL
       );
+    // MU_CHANGE - End - Resource Hob 2 Production Preview
   }
 
   //
@@ -147,16 +152,24 @@ MemoryPeim (
         ResourceAttributes = NextHob.ResourceDescriptor2->ResourceCapabilities;
         ResourceLength     = NextHob.ResourceDescriptor2->ResourceLength;
         ResourceTop        = NextHob.ResourceDescriptor2->PhysicalStart + ResourceLength;
+        // MU_CHANGE - Start - Resource Hob 2 Production Preview
+        ResourceMemoryAttributes = (GET_HOB_TYPE (NextHob) == EFI_HOB_TYPE_RESOURCE_DESCRIPTOR2) ?
+                                   NextHob.ResourceDescriptor2->ResourceMemoryAttributes : EFI_MEMORY_WB;
+        // MU_CHANGE - End - Resource Hob 2 Production Preview
 
         if (PcdGet64 (PcdFdBaseAddress) == NextHob.ResourceDescriptor2->PhysicalStart) {
           if (SystemMemoryTop != FdTop) {
             // Create the System Memory HOB for the firmware
-            BuildResourceDescriptorHob (
+            // MU_CHANGE - Start - Resource Hob 2 Production Preview
+            BuildResourceDescriptor2Hob (
               EFI_RESOURCE_SYSTEM_MEMORY,
               ResourceAttributes,
               PcdGet64 (PcdFdBaseAddress),
-              PcdGet32 (PcdFdSize)
+              PcdGet32 (PcdFdSize),
+              ResourceMemoryAttributes,
+              NULL
               );
+            // MU_CHANGE - End - Resource Hob 2 Production Preview
 
             // Top of the FD is system memory available for UEFI
             NextHob.ResourceDescriptor2->PhysicalStart  += PcdGet32 (PcdFdSize);
@@ -164,12 +177,16 @@ MemoryPeim (
           }
         } else {
           // Create the System Memory HOB for the firmware
-          BuildResourceDescriptorHob (
+          // MU_CHANGE - Start - Resource Hob 2 Production Preview
+          BuildResourceDescriptor2Hob (
             EFI_RESOURCE_SYSTEM_MEMORY,
             ResourceAttributes,
             PcdGet64 (PcdFdBaseAddress),
-            PcdGet32 (PcdFdSize)
+            PcdGet32 (PcdFdSize),
+            ResourceMemoryAttributes,
+            NULL
             );
+          // MU_CHANGE - End - Resource Hob 2 Production Preview
 
           // Update the HOB
           NextHob.ResourceDescriptor2->ResourceLength = PcdGet64 (PcdFdBaseAddress) - NextHob.ResourceDescriptor2->PhysicalStart;
@@ -177,12 +194,16 @@ MemoryPeim (
           // If there is some memory available on the top of the FD then create a HOB
           if (FdTop < NextHob.ResourceDescriptor2->PhysicalStart + ResourceLength) {
             // Create the System Memory HOB for the remaining region (top of the FD)
-            BuildResourceDescriptorHob (
+            // MU_CHANGE - Start - Resource Hob 2 Production Preview
+            BuildResourceDescriptor2Hob (
               EFI_RESOURCE_SYSTEM_MEMORY,
               ResourceAttributes,
               FdTop,
-              ResourceTop - FdTop
+              ResourceTop - FdTop,
+              ResourceMemoryAttributes,
+              NULL
               );
+            // MU_CHANGE - End - Resource Hob 2 Production Preview
           }
         }
 

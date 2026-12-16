@@ -561,13 +561,16 @@ AllocateMemoryTypeInformationBins (
     //
     // Create a Resource Descriptor HOB to report the Memory Type Information bins to DXE Core
     //
-    BuildResourceDescriptorWithOwnerHob (
+    // MU_CHANGE - Start - Resource Hob 2 Production Preview
+    BuildResourceDescriptor2Hob (
       EFI_RESOURCE_SYSTEM_MEMORY,
       TESTED_MEMORY_ATTRIBUTES,
       BaseAddress,
       RequiredSize,
+      EFI_MEMORY_WB,
       &gEfiMemoryTypeInformationGuid
       );
+    // MU_CHANGE - End - Resource Hob 2 Production Preview
   }
 
   *MemoryTypeInformationInitialized = TRUE;

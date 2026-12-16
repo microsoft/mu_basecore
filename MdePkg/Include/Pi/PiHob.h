@@ -5,7 +5,9 @@ Copyright (c) 2006 - 2017, Intel Corporation. All rights reserved.<BR>
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
   @par Revision Reference:
-  PI Version 1.9
+  MU_CHANGE - Start - Resource Hob 2 Production Preview
+  PI Version 1.10
+  MU_CHANGE - End - Resource Hob 2 Production Preview
 
 **/
 
@@ -372,6 +374,10 @@ typedef struct {
   UINT64                         ResourceLength;
   ///
   /// The memory attributes (paging and caching) of the resource region.
+  /// MU_CHANGE - Start - Resource Hob 2 Production Preview
+  /// Uses the EFI_MEMORY_* attribute bits defined for EFI_MEMORY_DESCRIPTOR.Attribute,
+  /// not the EFI_RESOURCE_ATTRIBUTE_* bits used by ResourceCapabilities.
+  /// MU_CHANGE - End - Resource Hob 2 Production Preview
   ///
   UINT64                         ResourceMemoryAttributes;
 } EFI_HOB_RESOURCE_DESCRIPTOR2;
