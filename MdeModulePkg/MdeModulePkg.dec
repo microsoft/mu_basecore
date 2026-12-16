@@ -1419,9 +1419,10 @@
   # @Prompt Maximum stack size for PeiCore.
   gEfiMdeModulePkgTokenSpaceGuid.PcdPeiCoreMaxPeiStackSize|0x20000|UINT32|0x00010032
 
+  # MU_CHANGE - Default variables to 64 KiB (mu_basecore#2082).
   ## The maximum size of a single non-HwErr type variable.
   # @Prompt Maximum variable size.
-  gEfiMdeModulePkgTokenSpaceGuid.PcdMaxVariableSize|0x400|UINT32|0x30000003
+  gEfiMdeModulePkgTokenSpaceGuid.PcdMaxVariableSize|0x10000|UINT32|0x30000003
 
   ## The maximum size of a single authenticated variable.
   # The value is 0 as default for compatibility that maximum authenticated variable size is specified by PcdMaxVariableSize.
