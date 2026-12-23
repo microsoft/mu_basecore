@@ -2365,10 +2365,14 @@ class Build():
                         if not BuildTask.IsOnGoing():
                             BuildTask.StartScheduler(self.ThreadNumber, ExitFlag)
 
-                    # Wait for rust build complete
-                    ExitFlag.set()
-                    BuildTask.WaitForComplete()
-                    ExitFlag.clear()
+                    # MU_CHANGE [BEGIN] - Do not make every module once per arch
+                    # Wait for rust build complete. This stops the scheduler, which also
+                    # forgets the finished tasks, so only do it if there is rust to wait for.
+                    if Wa.Platform.RustModules:
+                        ExitFlag.set()
+                        BuildTask.WaitForComplete()
+                        ExitFlag.clear()
+                    # MU_CHANGE [END]
 
                     for Ma in set(self.BuildModules):
                         # Generate build task for the module
