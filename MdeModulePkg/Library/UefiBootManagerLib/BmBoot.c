@@ -2196,8 +2196,7 @@ EfiBootManagerBoot (
   PERF_CODE (
     BmEndOfBdsPerfCode (NULL, NULL);
     );
-  PERF_CROSSMODULE_END ("BDS");     // BEGIN is in MdeModulePkg\Universal\BdsDxe\BdsEntry.c
-  PERF_CROSSMODULE_BEGIN ("BDS");   // Keep logging BDS in case of reentry
+  PERF_CROSSMODULE_BEGIN ("BDS");   // BmEndOfBdsPerfCode() ended BDS. Keep logging BDS in case of reentry
 
   REPORT_STATUS_CODE (EFI_PROGRESS_CODE, PcdGet32 (PcdProgressCodeOsLoaderStart));
 
