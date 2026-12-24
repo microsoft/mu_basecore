@@ -2027,7 +2027,9 @@ EfiBootManagerBoot (
     BmRepairAllControllers (0);
   }
 
-  PERF_START_EX (gImageHandle, "BdsAttempt", NULL, 0, (UINT32)OptionNumber);
+  // MU_CHANGE - Pass ID 0, so the "BdsAttempt" token selects the progress ID. A boot option number used as the ID
+  //             can equal a core ID, such as MODULE_START_ID, and then the record looks like a core measurement.
+  PERF_START_EX (gImageHandle, "BdsAttempt", NULL, 0, 0);
 
   //
   // 5. Adjust the different type memory page number just before booting
@@ -2133,6 +2135,7 @@ EfiBootManagerBoot (
         );
       // MU_CHANGE [END]
       BootOption->Status = Status;
+      PERF_END_EX (gImageHandle, "BdsAttempt", NULL, 0, 0); // MU_CHANGE - End the attempt on this path too
       return;
     }
   }
@@ -2163,7 +2166,8 @@ EfiBootManagerBoot (
       BootOption->Status = EFI_UNSUPPORTED;
     }
 
-    PERF_END_EX (gImageHandle, "BdsAttempt", NULL, 0, (UINT32)OptionNumber);
+    // MU_CHANGE - Pass ID 0, as for PERF_START_EX above
+    PERF_END_EX (gImageHandle, "BdsAttempt", NULL, 0, 0);
     PERF_CROSSMODULE_END ("BDS");   // BEGIN is in MdeModulePkg\Universal\BdsDxe\BdsEntry.c
     PERF_CROSSMODULE_BEGIN ("BDS"); // Keep logging BDS in case of reentry
     return;
@@ -2196,8 +2200,7 @@ EfiBootManagerBoot (
   PERF_CODE (
     BmEndOfBdsPerfCode (NULL, NULL);
     );
-  PERF_CROSSMODULE_END ("BDS");     // BEGIN is in MdeModulePkg\Universal\BdsDxe\BdsEntry.c
-  PERF_CROSSMODULE_BEGIN ("BDS");   // Keep logging BDS in case of reentry
+  PERF_CROSSMODULE_BEGIN ("BDS");   // BmEndOfBdsPerfCode() ended BDS. Keep logging BDS in case of reentry
 
   REPORT_STATUS_CODE (EFI_PROGRESS_CODE, PcdGet32 (PcdProgressCodeOsLoaderStart));
 
@@ -2222,7 +2225,7 @@ EfiBootManagerBoot (
     REPORT_STATUS_CODE (EFI_PROGRESS_CODE, (EFI_SOFTWARE_DXE_BS_DRIVER | EFI_SW_DXE_BS_PC_BOOT_OPTION_COMPLETE)); // MU_CHANGE
   }
 
-  PERF_END_EX (gImageHandle, "BdsAttempt", NULL, 0, (UINT32)OptionNumber);
+  PERF_END_EX (gImageHandle, "BdsAttempt", NULL, 0, 0); // MU_CHANGE - Pass ID 0, as for PERF_START_EX above
 
   //
   // Clear the Watchdog Timer after the image returns
